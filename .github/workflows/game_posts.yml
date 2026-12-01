@@ -1,0 +1,95 @@
+name: Game Posts
+
+on:
+  schedule:
+    - cron: '0 9 * * 3'
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto, pre, result or all'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - pre
+          - result
+          - all
+
+concurrency:
+  group: game-posts-state
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  game-posts:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12'
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install python-telegram-bot==20.7
+
+    - name: Prepare state branch
+      id: prepare_state
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        if git ls-remote --exit-code --heads origin bot-state >/dev/null 2>&1; then
+          git fetch origin bot-state
+        else
+          BLOB=$(printf '{"posted": {}}\n' | base64 -w0 | jq -Rs '{content: ., encoding: "base64"}' | gh api repos/$GITHUB_REPOSITORY/git/blobs --input - --jq .sha)
+          TREE=$(jq -nc --arg sha "$BLOB" '{tree: [{path: "game_posts_state.json", mode: "100644", type: "blob", sha: $sha}]}' | gh api repos/$GITHUB_REPOSITORY/git/trees --input - --jq .sha)
+          COMMIT=$(jq -nc --arg tree "$TREE" '{message: "[bot] init game posts state", tree: $tree}' | gh api repos/$GITHUB_REPOSITORY/git/commits --input - --jq .sha)
+          jq -nc --arg sha "$COMMIT" '{ref: "refs/heads/bot-state", sha: $sha}' | gh api -X POST repos/$GITHUB_REPOSITORY/git/refs --input -
+          git fetch origin bot-state
+        fi
+        git worktree add --detach /tmp/bot-state origin/bot-state
+        if [ ! -f /tmp/bot-state/game_posts_state.json ]; then
+          printf '{"posted": {}}\n' > /tmp/bot-state/game_posts_state.json
+          git -C /tmp/bot-state config user.name "github-actions[bot]"
+          git -C /tmp/bot-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C /tmp/bot-state add game_posts_state.json
+          git -C /tmp/bot-state commit -m "[bot] init game posts state"
+          git -C /tmp/bot-state push origin HEAD:bot-state
+        fi
+        cp /tmp/bot-state/game_posts_state.json ./game_posts_state.json
+
+    - name: Run game posts
+      env:
+        BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        GROUP_ID: ${{ secrets.GROUP_ID }}
+        MODE: ${{ github.event.inputs.mode || 'auto' }}
+      run: python game_posts.py --mode "$MODE"
+
+    - name: Save state
+      if: ${{ always() && steps.prepare_state.outcome == 'success' }}
+      run: |
+        if ! cmp -s game_posts_state.json /tmp/bot-state/game_posts_state.json; then
+          cp game_posts_state.json /tmp/bot-state/game_posts_state.json
+          git -C /tmp/bot-state config user.name "github-actions[bot]"
+          git -C /tmp/bot-state config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C /tmp/bot-state add game_posts_state.json
+          if ! git -C /tmp/bot-state diff --cached --quiet; then
+            git -C /tmp/bot-state commit -m "[bot] update game posts state"
+            git -C /tmp/bot-state push origin HEAD:bot-state
+          fi
+        fi
+
+    - name: Upload logs
+      uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: game-posts-logs
+        path: "game_posts.log"
