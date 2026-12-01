@@ -123,7 +123,7 @@ def select_result_games(games, state):
 
 
 def format_pre_message(games):
-    lines = ["🏀 Наши игры на выходные:", ""]
+    lines = ["🏀 Ближайшие игры команды «Авито» в НБЛ:", ""]
     for game in games:
         when = game.get("DisplayDateTimeMsk")
         if not when:
@@ -136,6 +136,8 @@ def format_pre_message(games):
         lines.append(f"  https://neva-basket.ru/game/?gameId={game['GameID']}&compId={COMP_ID}")
         lines.append("")
     lines.append(f"Трансляция: {STREAM_URL}")
+    lines.append("")
+    lines.append("Приходите поболеть за «Авито»! Будем рады видеть вас на трибунах.")
     return "\n".join(lines)
 
 
