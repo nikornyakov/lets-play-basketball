@@ -3,7 +3,7 @@
     "training_days": [2, 4],
     "poll_days": [7, 3],
     "training_time": "19:00-20:30",
-    "reminder_time": "08:00",
+    "reminder_time": "06:00",
     "poll_time": "09:00"
   },
   "venue": {
