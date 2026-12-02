@@ -27,17 +27,18 @@ class TelegramBotBase:
                 logging.StreamHandler()
             ]
         )
+        logging.getLogger("httpx").setLevel(logging.WARNING)
+        logging.getLogger("httpcore").setLevel(logging.WARNING)
     
     async def get_environment_variables(self):
         """Получение и валидация переменных окружения"""
         self.token = os.getenv("BOT_TOKEN")
         self.group_id = os.getenv("GROUP_ID")
         
-        # Логируем токен безопасно
         if self.token:
-            self.logger.info(f"Получены переменные: BOT_TOKEN={self.token[:10]}..., GROUP_ID={self.group_id}")
+            self.logger.info("Получены переменные: BOT_TOKEN=установлен, GROUP_ID=%s", self.group_id)
         else:
-            self.logger.info(f"Получены переменные: BOT_TOKEN=None, GROUP_ID={self.group_id}")
+            self.logger.info("Получены переменные: BOT_TOKEN=не установлен, GROUP_ID=%s", self.group_id)
         
         if not self.token or not self.group_id:
             self.logger.error("Не установлены BOT_TOKEN или GROUP_ID")

@@ -37,9 +37,18 @@ jobs:
         GROUP_ID: ${{ secrets.GROUP_ID }}
       run: python simple_bot.py
         
+    - name: Sanitize logs
+      if: always()
+      run: |
+        shopt -s nullglob
+        for log in *.log; do
+          sed -E 's#bot[0-9]+:[A-Za-z0-9_-]+#bot***#g' "$log" > "sanitized-$log"
+        done
+
     - name: Upload logs
       uses: actions/upload-artifact@v4
       if: always()
       with:
         name: simple-bot-logs
-        path: "*.log"
+        path: "sanitized-*.log"
+        if-no-files-found: ignore

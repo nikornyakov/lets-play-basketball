@@ -1,5 +1,6 @@
 import pytest
 import asyncio
+import logging
 import os
 from unittest.mock import Mock, patch, AsyncMock
 from telegram import Bot
@@ -41,6 +42,23 @@ class TestTelegramBotBase:
         """Тест невалидного GROUP_ID"""
         result = await self.bot.get_environment_variables()
         assert result is False
+
+    async def test_setup_logging_suppresses_httpx_requests(self):
+        """Тест отключения INFO-логов httpx с URL Telegram API"""
+        self.bot.setup_logging("test.log")
+
+        assert logging.getLogger("httpx").level == logging.WARNING
+        assert logging.getLogger("httpcore").level == logging.WARNING
+
+    async def test_get_environment_variables_does_not_log_token(self, caplog):
+        """Тест отсутствия токена в логах"""
+        with patch.dict(os.environ, {'BOT_TOKEN': 'secret-token-123', 'GROUP_ID': '12345'}):
+            with caplog.at_level(logging.INFO):
+                await self.bot.get_environment_variables()
+
+        assert "secret-token-123" not in caplog.text
+        assert "secret-tok" not in caplog.text
+        assert "BOT_TOKEN=установлен" in caplog.text
     
     @patch.dict(os.environ, {'BOT_TOKEN': 'test_token', 'GROUP_ID': '12345'})
     @patch('telegram.Bot')

@@ -93,9 +93,17 @@ jobs:
           fi
         fi
 
+    - name: Sanitize logs
+      if: always()
+      run: |
+        if [ -f game_posts.log ]; then
+          sed -E 's#bot[0-9]+:[A-Za-z0-9_-]+#bot***#g' game_posts.log > sanitized-game_posts.log
+        fi
+
     - name: Upload logs
       uses: actions/upload-artifact@v4
       if: always()
       with:
         name: game-posts-logs
-        path: "game_posts.log"
+        path: "sanitized-game_posts.log"
+        if-no-files-found: ignore
