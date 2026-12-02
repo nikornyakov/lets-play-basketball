@@ -72,6 +72,14 @@ def game_status(game):
         return 0
 
 
+def auto_mode(now):
+    if now.isoweekday() == 2:
+        return "pre"
+    if now.isoweekday() == 1:
+        return "result"
+    return "none"
+
+
 def team_score(game):
     if game.get("TeamAid") == TEAM_ID:
         return game.get("ScoreA") or 0, game.get("ScoreB") or 0
@@ -102,6 +110,23 @@ def select_pre_games(games, state, now):
         if not (saturday <= start.date() <= sunday):
             continue
         if f"pre:{game_id}" in posted:
+            continue
+        selected.append(game)
+    return sorted(selected, key=game_datetime)
+
+
+def select_day_games(games, state, now):
+    posted = state["posted"]
+    today = now.date()
+    selected = []
+    for game in games:
+        game_id = game.get("GameID")
+        start = game_datetime(game)
+        if not is_team_game(game) or game_status(game) != 0 or start is None:
+            continue
+        if start.date() != today:
+            continue
+        if f"day:{game_id}" in posted:
             continue
         selected.append(game)
     return sorted(selected, key=game_datetime)
@@ -141,6 +166,25 @@ def format_pre_message(games):
     return "\n".join(lines)
 
 
+def format_day_message(games):
+    lines = ["🏀 Сегодня играем!", ""]
+    for game in games:
+        when = game.get("DisplayDateTimeMsk")
+        if not when:
+            start = game_datetime(game)
+            when = start.strftime("%a, %d.%m %H:%M мск") if start else game.get("GameDate", "")
+        lines.append(f"• {when} — {game.get('TeamNameAru')} — {game.get('TeamNameBru')}")
+        arena = (game.get("ArenaRu") or "").strip()
+        if arena:
+            lines.append(f"  📍 {arena}")
+        lines.append(f"  https://neva-basket.ru/game/?gameId={game['GameID']}&compId={COMP_ID}")
+        lines.append("")
+    lines.append(f"Трансляция: {STREAM_URL}")
+    lines.append("")
+    lines.append("Приходите поддержать «Авито»! Будем рады видеть вас на трибунах.")
+    return "\n".join(lines)
+
+
 def format_result_message(games):
     lines = ["🏀 Результаты наших игр:", ""]
     for game in games:
@@ -165,7 +209,7 @@ async def run(mode, dry_run):
 
     now = datetime.now(MSK)
     if mode == "auto":
-        mode = "pre" if now.isoweekday() == 3 else "result" if now.isoweekday() == 1 else "none"
+        mode = auto_mode(now)
     if mode == "none":
         logger.info("Сегодня нет запланированных постов по играм")
         return 0
@@ -178,6 +222,9 @@ async def run(mode, dry_run):
         if phase == "pre":
             selected = select_pre_games(games, state, now)
             message = format_pre_message(selected) if selected else ""
+        elif phase == "day":
+            selected = select_day_games(games, state, now)
+            message = format_day_message(selected) if selected else ""
         else:
             selected = select_result_games(games, state)
             message = format_result_message(selected) if selected else ""
@@ -209,7 +256,7 @@ async def run(mode, dry_run):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=["auto", "pre", "result", "all"], default="auto")
+    parser.add_argument("--mode", choices=["auto", "pre", "day", "result", "all"], default="auto")
     parser.add_argument("--dry-run", action="store_true")
     arguments = parser.parse_args()
     raise SystemExit(asyncio.run(run(arguments.mode, arguments.dry_run)))

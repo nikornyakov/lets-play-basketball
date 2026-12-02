@@ -3,20 +3,23 @@ name: Game Posts
 on:
   schedule:
     # Cron сдвинут на 8 часов раньше целевого времени из-за задержек GitHub Actions.
-    # Анонс: среда 01:00 UTC (04:00 МСК), фактически около 12:00 МСК.
-    - cron: '0 1 * * 3'
+    # Анонс: вторник 01:00 UTC (04:00 МСК), фактически около 12:00 МСК.
+    - cron: '0 1 * * 2'
     # Результаты: воскресенье 22:00 UTC (01:00 МСК), фактически около 09:00 МСК в понедельник.
     - cron: '0 22 * * 0'
+    # Напоминание в день игры: ежедневно 22:00 UTC (01:00 МСК), фактически утром.
+    - cron: '0 22 * * *'
   workflow_dispatch:
     inputs:
       mode:
-        description: 'auto, pre, result or all'
+        description: 'auto, pre, day, result or all'
         required: false
         default: 'auto'
         type: choice
         options:
           - auto
           - pre
+          - day
           - result
           - all
 
@@ -73,7 +76,7 @@ jobs:
       env:
         BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         GROUP_ID: ${{ secrets.GROUP_ID }}
-        MODE: ${{ github.event.inputs.mode || 'auto' }}
+        MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 1 * * 2' && 'pre') || (github.event.schedule == '0 22 * * 0' && 'result') || (github.event.schedule == '0 22 * * *' && 'day') || 'auto' }}
       run: python game_posts.py --mode "$MODE"
 
     - name: Save state
