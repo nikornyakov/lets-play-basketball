@@ -10,12 +10,25 @@ on:
     - cron: '0 19 * * 0'  # воскресенье -> понедельничное напоминание
     - cron: '0 19 * * 3'  # среда -> четверговое напоминание
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'auto, poll-monday, poll-thursday, reminder-monday or reminder-thursday'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - poll-monday
+          - poll-thursday
+          - reminder-monday
+          - reminder-thursday
 
 jobs:
   simple-bot:
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+      TZ: Europe/Moscow
       
     steps:
     - name: Checkout code
@@ -35,7 +48,8 @@ jobs:
       env:
         BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         GROUP_ID: ${{ secrets.GROUP_ID }}
-      run: python simple_bot.py
+        MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 22 * * 6' && 'poll-monday') || (github.event.schedule == '0 22 * * 2' && 'poll-thursday') || (github.event.schedule == '0 19 * * 0' && 'reminder-monday') || (github.event.schedule == '0 19 * * 3' && 'reminder-thursday') || 'auto' }}
+      run: python simple_bot.py --mode "$MODE"
         
     - name: Sanitize logs
       if: always()
