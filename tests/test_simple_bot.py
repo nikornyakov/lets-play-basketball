@@ -131,6 +131,30 @@ class TestSimpleBot:
 
     @pytest.mark.asyncio
     @patch("simple_bot.TelegramBotBase")
+    async def test_send_training_reminder_monday_at_0100(self, mock_bot_base_class):
+        bot = make_bot(mock_bot_base_class)
+        now = datetime(2026, 12, 7, 1, 0, tzinfo=MSK)
+
+        result = await send_training_reminder("reminder-monday", now)
+
+        assert result is True
+        message_text = bot.send_message.call_args.args[0]
+        assert "сегодня" in message_text
+
+    @pytest.mark.asyncio
+    @patch("simple_bot.TelegramBotBase")
+    async def test_send_training_reminder_thursday_at_0100(self, mock_bot_base_class):
+        bot = make_bot(mock_bot_base_class)
+        now = datetime(2026, 12, 3, 1, 0, tzinfo=MSK)
+
+        result = await send_training_reminder("reminder-thursday", now)
+
+        assert result is True
+        message_text = bot.send_message.call_args.args[0]
+        assert "сегодня" in message_text
+
+    @pytest.mark.asyncio
+    @patch("simple_bot.TelegramBotBase")
     async def test_send_training_reminder_after_target_day(self, mock_bot_base_class):
         bot = make_bot(mock_bot_base_class)
         now = datetime(2026, 12, 4, 1, 0, tzinfo=MSK)

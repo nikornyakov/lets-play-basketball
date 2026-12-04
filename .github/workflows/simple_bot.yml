@@ -6,9 +6,9 @@ on:
     # Опросы: целевые воскресенье и среда 09:00 МСК; запуск в субботу и вторник 22:00 UTC.
     - cron: '0 22 * * 6'  # суббота -> воскресный опрос
     - cron: '0 22 * * 2'  # вторник -> опрос на среду
-    # Напоминания: целевые понедельник и четверг 06:00 МСК; запуск в воскресенье и среду 19:00 UTC.
-    - cron: '0 19 * * 0'  # воскресенье -> понедельничное напоминание
-    - cron: '0 19 * * 3'  # среда -> четверговое напоминание
+    # Напоминания: понедельник и четверг 01:00 МСК; запуск в воскресенье и среду 22:00 UTC.
+    - cron: '0 22 * * 0'  # воскресенье 22:00 UTC -> понедельник 01:00 МСК
+    - cron: '0 22 * * 3'  # среда 22:00 UTC -> четверг 01:00 МСК
   workflow_dispatch:
     inputs:
       mode:
@@ -48,7 +48,7 @@ jobs:
       env:
         BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         GROUP_ID: ${{ secrets.GROUP_ID }}
-        MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 22 * * 6' && 'poll-monday') || (github.event.schedule == '0 22 * * 2' && 'poll-thursday') || (github.event.schedule == '0 19 * * 0' && 'reminder-monday') || (github.event.schedule == '0 19 * * 3' && 'reminder-thursday') || 'auto' }}
+        MODE: ${{ github.event.inputs.mode || (github.event.schedule == '0 22 * * 6' && 'poll-monday') || (github.event.schedule == '0 22 * * 2' && 'poll-thursday') || (github.event.schedule == '0 22 * * 0' && 'reminder-monday') || (github.event.schedule == '0 22 * * 3' && 'reminder-thursday') || 'auto' }}
       run: python simple_bot.py --mode "$MODE"
         
     - name: Sanitize logs
