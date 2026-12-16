@@ -92,22 +92,17 @@ def opponent_name(game):
     return game.get("TeamNameAru") or game.get("ShortTeamNameAru") or "Соперник"
 
 
-def upcoming_weekend(now):
-    days_to_saturday = (5 - now.isoweekday()) % 7
-    saturday = (now + timedelta(days=days_to_saturday)).date()
-    return saturday, saturday + timedelta(days=1)
-
-
 def select_pre_games(games, state, now):
-    saturday, sunday = upcoming_weekend(now)
     posted = state["posted"]
+    window_start = now.date()
+    window_end = window_start + timedelta(days=7)
     selected = []
     for game in games:
         game_id = game.get("GameID")
         start = game_datetime(game)
         if not is_team_game(game) or game_status(game) != 0 or start is None:
             continue
-        if not (saturday <= start.date() <= sunday):
+        if not (window_start <= start.date() < window_end):
             continue
         if f"pre:{game_id}" in posted:
             continue

@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from game_posts import auto_mode, format_day_message, select_day_games
+from game_posts import auto_mode, format_day_message, select_day_games, select_pre_games
 
 MSK = ZoneInfo("Europe/Moscow")
 
@@ -61,6 +61,34 @@ def test_select_day_games_skips_posted():
     state = {"posted": {"day:1126636": "2026-12-05T09:00:00+03:00"}}
 
     assert select_day_games([make_game()], state, now) == []
+
+
+def test_select_pre_games_includes_weekday_within_7_days():
+    now = datetime(2026, 12, 8, 12, 0, tzinfo=MSK)  # вторник
+    games = [
+        make_game(game_id=10, game_date="10.12.2026", game_time="20:00"),  # четверг
+        make_game(game_id=11, game_date="12.12.2026", game_time="14:00"),  # суббота
+        make_game(game_id=12, game_date="16.12.2026", game_time="14:00"),  # за окном 7 дней
+    ]
+
+    selected = select_pre_games(games, {"posted": {}}, now)
+
+    assert [game["GameID"] for game in selected] == [10, 11]
+
+
+def test_select_pre_games_skips_posted_and_filters_games():
+    now = datetime(2026, 12, 8, 12, 0, tzinfo=MSK)
+    games = [
+        make_game(game_id=10, game_date="10.12.2026"),
+        make_game(game_id=11, game_date="11.12.2026", status=1),
+        make_game(game_id=12, game_date="12.12.2026", team_aid=2, team_bid=3),
+        make_game(game_id=13, game_date="13.12.2026"),
+    ]
+    state = {"posted": {"pre:10": "2026-12-08T12:00:00+03:00"}}
+
+    selected = select_pre_games(games, state, now)
+
+    assert [game["GameID"] for game in selected] == [13]
 
 
 def test_format_day_message():
